@@ -1,0 +1,110 @@
+version: "3.8"
+
+x-storage-placement: &storage-placement
+  constraints:
+    - node.hostname == ${ASKGMP_STORAGE_NODE:?Set ASKGMP_STORAGE_NODE to the storage node hostname}
+
+services:
+  frontend:
+    image: ${ASKGMP_IMAGE:?Set ASKGMP_IMAGE to the release image}
+    command: ["python", "-m", "streamlit", "run", "app/frontend/streamlit_app.py"]
+    environment:
+      ASKGMP_API_URL: http://api:8000
+      STREAMLIT_SERVER_ADDRESS: 0.0.0.0
+      STREAMLIT_SERVER_PORT: "8501"
+      STREAMLIT_SERVER_HEADLESS: "true"
+      STREAMLIT_SERVER_MAX_UPLOAD_SIZE: "100"
+      STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+    expose: ["8501"]
+    volumes:
+      - app-data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=2).close()"]
+      interval: 15s
+      timeout: 3s
+      start_period: 15s
+      retries: 3
+    stop_grace_period: 30s
+    deploy:
+      replicas: 1
+      placement: *storage-placement
+      resources:
+        reservations:
+          cpus: "0.25"
+          memory: 256M
+        limits:
+          cpus: "2.0"
+          memory: 2G
+
+  api:
+    image: ${ASKGMP_IMAGE:?Set ASKGMP_IMAGE to the release image}
+    environment:
+      ASKGMP_KNOWLEDGE_BASE_DIR: /corpus
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:?Set OPENROUTER_API_KEY}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ASKGMP_CHAT_MODEL: ${ASKGMP_CHAT_MODEL:-anthropic/claude-sonnet-5.5}
+      CAG_ENABLED: ${CAG_ENABLED:-true}
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY:?Set QDRANT_API_KEY}
+    networks: [default, vectors]
+    volumes:
+      - app-data:/app/data
+      - type: bind
+        source: ${ASKGMP_CORPUS_PATH:?Set ASKGMP_CORPUS_PATH to an absolute host directory}
+        target: /corpus
+        read_only: true
+    stop_grace_period: 65s
+    deploy:
+      replicas: 1
+      placement: *storage-placement
+      resources:
+        reservations:
+          cpus: "0.5"
+          memory: 512M
+        limits:
+          cpus: "2.0"
+          memory: 2G
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.0-unprivileged
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?Set QDRANT_API_KEY}
+      QDRANT__TELEMETRY_DISABLED: "true"
+    networks: [vectors]
+    volumes:
+      - qdrant-storage:/qdrant/storage
+      - qdrant-snapshots:/qdrant/snapshots
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/6333;
+          printf 'GET /readyz HTTP/1.0\r\n\r\n' >&3;
+          read -r status <&3;
+          [[ "$$status" == *' 200 '* ]]
+      interval: 15s
+      timeout: 3s
+      start_period: 15s
+      retries: 3
+    stop_grace_period: 30s
+    deploy:
+      replicas: 1
+      placement: *storage-placement
+      resources:
+        reservations:
+          cpus: "0.5"
+          memory: 512M
+        limits:
+          cpus: "2.0"
+          memory: 2G
+
+networks:
+  vectors:
+    internal: true
+
+volumes:
+  app-data:
+  qdrant-storage:
+  qdrant-snapshots:
