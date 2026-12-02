@@ -1,0 +1,56 @@
+name: Dokploy image
+
+on:
+  pull_request:
+  push:
+    branches: [stage, main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      ASKGMP_IMAGE: askgmp:ci
+      ASKGMP_CORPUS_PATH: /tmp/askgmp-ci-corpus
+      ASKGMP_STORAGE_NODE: ci-placeholder
+      OPENROUTER_API_KEY: ci-placeholder
+      QDRANT_API_KEY: ci-placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --target test -t askgmp:test .
+      - run: docker build -t "$ASKGMP_IMAGE" .
+      - run: docker stack config --compose-file docker-compose.yml >/dev/null
+      - run: docker compose config --quiet
+      - name: Smoke-test an empty stack
+        run: |
+          mkdir -p "$ASKGMP_CORPUS_PATH"
+          docker compose up -d --wait --wait-timeout 90
+          docker compose exec -T frontend python -c "import urllib.request; urllib.request.urlopen('http://api:8000/api/config', timeout=5).close()"
+          docker compose exec -T frontend python -c "from app.documents.pdf_engine import DocumentReader; assert DocumentReader().ocr_engine is not None"
+          docker compose exec -T api python -c "from app.infrastructure.qdrant import get_client; get_client().get_collections()"
+      - if: failure()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down --volumes
+
+  publish:
+    if: github.event_name == 'push'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Push the tested revision to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker build --target test -t askgmp:test .
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA"
+          docker build -t "$image" .
+          docker push "$image"
+          docker image inspect --format '{{index .RepoDigests 0}}' "$image" >> "$GITHUB_STEP_SUMMARY"

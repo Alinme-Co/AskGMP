@@ -21,8 +21,7 @@ from pathlib import Path
 APP_DIR  = Path(__file__).resolve().parent
 BASE_DIR = APP_DIR.parent
 
-KNOWLEDGE_BASE_DIR = BASE_DIR / "KnowledgeBase"
-REGISTRY_PATH      = KNOWLEDGE_BASE_DIR / "_registry" / "documents_registry.csv"
+REGISTRY_PATH = BASE_DIR / "KnowledgeBase" / "_registry" / "documents_registry.csv"
 
 DATA_DIR   = BASE_DIR / "data"
 STATE_DIR  = DATA_DIR / ".index_state"
@@ -49,6 +48,8 @@ def _load_dotenv() -> None:
 
 
 _load_dotenv()
+
+KNOWLEDGE_BASE_DIR = Path(os.getenv("ASKGMP_KNOWLEDGE_BASE_DIR") or REGISTRY_PATH.parent.parent)
 
 
 def _int(name: str, default: int) -> int:
