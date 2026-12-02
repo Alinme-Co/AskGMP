@@ -134,7 +134,13 @@ Check unhealthy containers, recurring provider errors and storage growth. Use `/
 
    Fresh volumes have empty checkpoints, so the indexer selects an initial run. Use the same command for later delta runs and run one indexer at a time. If restoring a checkpoint to a fresh Qdrant without its matching snapshot, use `--mode init` on the empty collection. Restart the API after indexing to reload the cached core.
 
-4. **Verify.** Check all three container health statuses. From the API container, read `GET http://127.0.0.1:8000/api/health` and require `status: ok`, connected Qdrant, positive point count and core chunks when CAG is enabled. Check API logs for missing core documents. Open the protected stage URL, confirm the Streamlit session connects, and ask a core question and a long-tail question covered by the installed corpus. Check the source links and try a synthetic upload and summary. Check resource use and logs before promotion.
+4. **Verify.** Check all three container health statuses. From the API container, read `GET http://127.0.0.1:8000/api/health` and require `status: ok`, connected Qdrant and a positive point count. When CAG is enabled, verify that each configured core document was loaded:
+
+   ```sh
+   python -c 'from app.cag.core import CoreLibrary; core = CoreLibrary(); missing = set(core.document_ids) - {chunk.document_id for chunk in core.chunks()}; assert not missing, sorted(missing)'
+   ```
+
+   Open the protected stage URL, confirm the Streamlit session connects, and ask a core question and a long-tail question covered by the installed corpus. Check the source links and try a synthetic upload and summary. Check resource use and logs before promotion.
 5. **Promote or roll back.** Before changing an existing production stack, securely export its Dokploy configuration, save the active image digest, and back up the Qdrant collection and matching application data. Deploy the reviewed `main` image and repeat the stage checks. For an application rollback, restore the previous image digest and matching stack configuration. If data changed, restore the matching Qdrant snapshot and checkpoint together before reopening traffic.
 
 Database migrations and scheduled jobs are N/A. Index refreshes are operator-run. If a green frontend cannot answer, check API health, corpus coverage and provider credentials. If uploads fail on one service, check the shared volume and UID `10001` write access. Container restarts clear in-memory sessions and indexes.
