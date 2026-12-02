@@ -109,6 +109,11 @@ In this run, plain RAG missed citations to EU GMP Chapter 4 on batch record rete
 
 To compare both modes on your own indexed corpus, run `python -m scripts.eval_cag --out data/eval/run.json`. This makes billable requests.
 
+## Deploy on Dokploy
+
+Use the [Dokploy runbook](PROJECT.md) for the Docker Stack, environment settings, corpus provisioning,
+indexing, health checks and rollback. GitHub Actions builds and publishes the Python image for `stage` and `main`.
+
 ## Configuration and repository guide
 
 | Setting | Default or behavior |

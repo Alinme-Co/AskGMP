@@ -1,0 +1,14 @@
+**
+!requirements.txt
+!app/
+!app/**
+!scripts/
+!scripts/**
+!KnowledgeBase/
+!KnowledgeBase/_registry/
+!KnowledgeBase/_registry/documents_registry.csv
+!tests/
+!tests/**
+**/__pycache__/
+**/*.pyc
+**/.env*
