@@ -6,10 +6,12 @@
 | --- | --- |
 | Project name | AskGMP |
 | GitHub repo | [Alinme-Co/AskGMP](https://github.com/Alinme-Co/AskGMP) |
-| Maintainer | Sepehr Radmard (sepehrr80@gmail.com), proposed |
+| Maintainer | Sepehr Radmard (sepehrr80@gmail.com) |
 | Backup maintainer | Pending platform assignment |
 | Criticality | Low for internal reference and evaluation |
 | Tech stack | Python 3.12.13, FastAPI, Uvicorn, Streamlit, Qdrant 1.20.0, Docker Swarm |
+
+### Short Description
 
 AskGMP answers pharmaceutical GMP questions for quality teams. It cites the indexed regulations supporting each answer. It can also summarize or search uploaded documents.
 
@@ -29,10 +31,10 @@ AskGMP is a self-contained stack with three services.
 
 | Environment | Branch | Auto-deploy |
 | --- | --- | --- |
-| Stage | `stage` | GitHub Actions publishes the image. Select its digest in Dokploy and deploy. |
-| Production | `main` | GitHub Actions publishes the image. Promote from verified stage after approval. |
+| Stage | `main` | No. Deploy the published image digest to the stage stack for verification. |
+| Production | `main` | No. Manually promote the same digest after approval and backup. |
 
-Use approved PRs from a feature branch into `stage`, then from `stage` into `main`. Docker Stack deployment is manual so the stack can select an immutable image digest after publication and complete backup and readiness checks. Tag verified production releases `vMAJOR.MINOR.PATCH`.
+This project uses a main-only exception to the standard branching workflow. Merge approved PRs into `main`. GitHub Actions publishes the image to GHCR. Keep stage and production in separate Dokploy stacks with independent secrets and storage. Tag verified production releases `vMAJOR.MINOR.PATCH`.
 
 ## 4. Domains and Networking
 
@@ -68,7 +70,7 @@ The stack pins all three services to `ASKGMP_STORAGE_NODE` because Docker volume
 | FastAPI | Stage and production | 0.5 | 2 | 512 MiB | 2 GiB | 1 |
 | Qdrant | Stage and production | 0.5 | 2 | 512 MiB | 2 GiB | 1 |
 
-These are initial allocations for document parsing, OCR, index refreshes and the cached core. Measure resource use during stage indexing and concurrent uploads before promoting. Streamlit sessions and upload indexes are process-local.
+Local Docker smoke checks measured about 53, 37 and 16 MiB for Streamlit, FastAPI and Qdrant respectively with an empty index and under 1% CPU per service at idle. The initial allocations allow for OCR, index refreshes and the cached core. Measure peak usage during stage indexing and concurrent uploads before promotion. Streamlit sessions and upload indexes are process-local.
 
 ## 7. Third-Party Services
 
@@ -77,7 +79,7 @@ These are initial allocations for document parsing, OCR, index refreshes and the
 | Qdrant 1.20.0 | Dedicated service and key | Dedicated service and key | Start with 2 GiB of disk for vectors and 2 GiB for working snapshots. Measure after indexing. |
 | OpenRouter API | Dedicated key with a spend cap | Dedicated key with a spend cap | Receives chat questions and relevant excerpts. Requests may include uploaded material. |
 | OpenAI embeddings | Optional dedicated key | Optional dedicated key | Receives text for embeddings. Keep model and dimensions consistent with Qdrant. |
-| GHCR | Stage commit image | Main commit image | Give Dokploy package read access if the package is private. Retain the current and previous image digests. |
+| GHCR | Main commit image | Verified stage digest | Give Dokploy package read access if the package is private. Retain the current and previous image digests. |
 
 Back up the Qdrant collection, `app-data` and the corpus daily and before corpus or production changes. Copy backups off the storage node with restricted access. Use an initial 14-day retention period subject to the upload policy. Confirm the environment's data policy before accepting real uploads.
 
@@ -124,7 +126,7 @@ Check unhealthy containers, recurring provider errors and storage growth. Use `/
 ## 10. Operations
 
 1. **Prepare stage.** Assign the storage node, DNS and authenticated ingress. Place the regulatory source files in the host directory following the registry's `local_path` values. [The README](./README.md) lists the corpus downloaders. Give UID `10001` read access. The image includes the registry CSV.
-2. **Deploy.** Select the environment branch and root `docker-compose.yml` in [Dokploy Docker Stack mode](https://docs.dokploy.com/docs/core/docker-compose/domains#docker-stack-configuration). Set the image digest and environment variables before deploying. Route HTTPS `/` to the frontend service on port `8501`.
+2. **Deploy.** Select `main` and root `docker-compose.yml` in [Dokploy Docker Stack mode](https://docs.dokploy.com/docs/core/docker-compose/domains#docker-stack-configuration). Set the image digest and environment variables before deploying. Route HTTPS `/` to the frontend service on port `8501`.
 3. **Build the index.** From the API container terminal on the storage node, run the commands below. Inspect missing files before indexing and review the summary for skipped documents or failures. Indexing uses the environment's embedding key and can incur charges.
 
    ```sh
@@ -151,7 +153,7 @@ Database migrations and scheduled jobs are N/A. Index refreshes are operator-run
 - [x] Resources declared for both environments.
 - [x] Third-party dependencies and observability needs declared.
 - [x] Example environment file provided.
-- [ ] Stage and production domains, access policy and maintainer assignments confirmed.
-- [x] GitHub protects `stage` and `main` with a required PR approval and CI check.
+- [ ] Confirm stage and production domains, access policy and backup maintainer.
+- [ ] Verify branch protection on `main` with required PR approval and CI check.
 - [ ] Platform review recorded.
 - [ ] Stage smoke test and production backup completed.

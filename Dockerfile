@@ -18,7 +18,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 askgmp \
     && useradd --uid 10001 --gid 10001 --create-home askgmp \
-    && install -d -o 10001 -g 10001 -m 0700 /app/data /app/data/uploads
+    && install -d -o 10001 -g 10001 -m 0700 /app/data
 WORKDIR /app
 COPY --from=dependencies /opt/venv /opt/venv
 COPY --from=dependencies /opt/tiktoken /opt/tiktoken
