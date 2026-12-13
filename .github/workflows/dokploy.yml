@@ -3,7 +3,7 @@ name: Dokploy image
 on:
   pull_request:
   push:
-    branches: [stage, main]
+    branches: [main]
 
 permissions:
   contents: read
@@ -30,6 +30,8 @@ jobs:
           docker compose exec -T frontend python -c "import urllib.request; urllib.request.urlopen('http://api:8000/api/config', timeout=5).close()"
           docker compose exec -T frontend python -c "from app.documents.pdf_engine import DocumentReader; assert DocumentReader().ocr_engine is not None"
           docker compose exec -T api python -c "from app.infrastructure.qdrant import get_client; get_client().get_collections()"
+          docker compose exec -T frontend python -c "from app.uploads.storage import store; store(b'qa', 'qa.txt')"
+          docker compose exec -T api python -c "from pathlib import Path; assert next(Path('/app/data/uploads').glob('qa-*.txt')).read_bytes() == b'qa'"
       - if: failure()
         run: docker compose logs --no-color
       - if: always()

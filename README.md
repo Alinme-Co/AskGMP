@@ -112,7 +112,7 @@ To compare both modes on your own indexed corpus, run `python -m scripts.eval_ca
 ## Deploy on Dokploy
 
 Use the [Dokploy runbook](PROJECT.md) for the Docker Stack, environment settings, corpus provisioning,
-indexing, health checks and rollback. GitHub Actions builds and publishes the Python image for `stage` and `main`.
+indexing, health checks and rollback. GitHub Actions publishes images from `main`. Verify the image on stage before manually promoting the same digest to production.
 
 ## Configuration and repository guide
 
